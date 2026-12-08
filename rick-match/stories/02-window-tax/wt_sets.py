@@ -1142,7 +1142,7 @@ def build_dark_room(seed=3):
     """Beat 6 & 7: Candlelit interior where shutters slam, curtains pull, and collector peeks through loose board crack."""
     sky("kloppenheim_07_puresky_4k.hdr", sky_only=(0.8, 0.5), rot=15, sat=1.2)
     s = sun(-40, 24.0, 5.2, "#ffdcb0", KEY_ANGLE, "room_sun")
-    bounce_fill(s, 0.42, "#6278b8", 50.0)
+    bf = bounce_fill(s, 0.42, "#6278b8", 50.0)
     key = key_from_sun(s, 30.0, (0, 2, 1.5))
 
     floor_m = M_wood("#4a3020", "dark_floor")
@@ -1222,5 +1222,5 @@ def build_dark_room(seed=3):
 
     haze((0, 2, 3), (22, 22, 12), 0.012, "#8094b8", 0.6)
     motes((0, 2, 2.2), (14, 14, 6), 300, "#ffe4b0", seed=seed)
-    return dict(key=key, sun=s, room=room, shutters=shutters, curtains=curtains, boards=boards,
+    return dict(key=key, sun=s, bounce=bf, room=room, shutters=shutters, curtains=curtains, boards=boards,
                 candle_pt=c_pt, flame=flm, bill_2x=bill_2x)

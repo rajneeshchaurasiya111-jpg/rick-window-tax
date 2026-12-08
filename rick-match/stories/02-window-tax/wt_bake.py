@@ -387,6 +387,7 @@ elif SLOT == "slot4_dark":
             else:
                 cp.scale = (0.25 + 0.25 * u_cu, 1.0, 1.0)
         W["sun"].data.energy = 5.2 * (1.0 - 0.82 * u_sh)
+        W["bounce"].data.energy = W["sun"].data.energy * 0.42
         W["candle_pt"].data.energy = 90.0 + 40.0 * math.sin(f * 0.25)
         for bo in W["boards"]:
             bo.hide_render = (f < f_boards)
