@@ -109,8 +109,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Python deps for toonparts face painter
-        run: pip install numpy pillow
+      - name: Install FFmpeg & Python deps for lipsync and toonparts face painter
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install numpy pillow scipy
 
       - name: Restore Blender 5.3 & Poly Haven caches
         uses: actions/cache@v4
