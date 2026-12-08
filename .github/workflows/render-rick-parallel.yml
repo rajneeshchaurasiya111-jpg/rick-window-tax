@@ -42,9 +42,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/blender-5.3
-          key: blender-5.3-linux-x64-v1
+          key: blender-5.3-linux-x64-v2
 
-      - name: Download Blender 5.3 if not cached
+      - name: Download Blender 5.3 & install Pillow into Blender Python if not cached
         if: steps.blender-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/blender-5.3
@@ -53,6 +53,9 @@ jobs:
           curl -fL "https://download.blender.org/release/Blender5.3/${TAR_NAME}" -o /tmp/blender53.tar.xz
           tar -xf /tmp/blender53.tar.xz -C ~/blender-5.3 --strip-components=1
           rm -f /tmp/blender53.tar.xz
+          BPY=$(ls ~/blender-5.3/*/python/bin/python3.* | head -n 1)
+          "$BPY" -m ensurepip --upgrade || true
+          "$BPY" -m pip install --no-cache-dir pillow scipy
 
       - name: Cache Poly Haven CC0 assets
         id: ph-cache
@@ -113,7 +116,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/blender-5.3
-          key: blender-5.3-linux-x64-v1
+          key: blender-5.3-linux-x64-v2
 
       - uses: actions/cache@v4
         with:
@@ -137,9 +140,10 @@ jobs:
           cp -r _prep/rick-match/stories/02-window-tax/tex/* rick-match/stories/02-window-tax/tex/
           cp -r _prep/rick-match/stories/02-window-tax/rig/parts/* rick-match/stories/02-window-tax/rig/parts/
           cp _prep/rick-match/stories/02-window-tax/shots/slots.json rick-match/stories/02-window-tax/shots/slots.json
-          ~/blender-5.3/blender -b -y --factory-startup \
+          ~/blender-5.3/blender -b -y --factory-startup --python-exit-code 1 \
             -P rick-match/stories/02-window-tax/wt_bake.py -- \
             --slot "${{ matrix.slot }}"
+          test -f "rick-match/stories/02-window-tax/shots/${{ matrix.slot }}/shot.blend"
 
       - name: Upload baked slot & painted faces
         if: github.event.inputs.slot_filter == 'all' || github.event.inputs.slot_filter == matrix.slot
@@ -170,7 +174,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/blender-5.3
-          key: blender-5.3-linux-x64-v1
+          key: blender-5.3-linux-x64-v2
 
       - uses: actions/cache@v4
         with:
@@ -229,7 +233,7 @@ jobs:
                   out_dir = f"out_frames/{s['slot']}"
                   os.makedirs(out_dir, exist_ok=True)
                   cmd = [
-                      os.path.expanduser("~/blender-5.3/blender"), "-b", "-y", "--factory-startup",
+                      os.path.expanduser("~/blender-5.3/blender"), "-b", "-y", "--factory-startup", "--python-exit-code", "1",
                       "-P", "rick-match/stories/02-window-tax/shot_render.py", "--",
                       "--shot", f"rick-match/stories/02-window-tax/shots/{s['slot']}",
                       "--out", out_dir,

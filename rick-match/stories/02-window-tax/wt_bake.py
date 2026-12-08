@@ -152,6 +152,26 @@ def apply_expr(t, f, expr_name, **extra):
     t.key(f, **p)
 
 
+def key_walk(t, root_fn, f_a, f_b, stride=0.85):
+    """Distance-driven leg stepping (no ice-skating) across [f_a, f_b]."""
+    dist = 0.0
+    prev = root_fn(f_a)
+    for f in range(f_a, f_b + 1, 3):
+        cur = root_fn(f)
+        dist += (cur - prev).length
+        prev = cur
+        ph = (dist / stride) * 2.0 * math.pi
+        if (cur - root_fn(max(f_a, f - 1))).length < 1e-4:
+            t.key(f, lLx=-0.28, lLy=0.0, lRx=0.28, lRy=0.0, hop=0.0)
+        else:
+            sL = math.sin(ph)
+            sR = math.sin(ph + math.pi)
+            t.key(f,
+                  lLx=-0.2 + 0.42 * sL, lLy=max(0.0, 0.22 * math.cos(ph)),
+                  lRx=0.2 + 0.42 * sR, lRy=max(0.0, 0.22 * math.cos(ph + math.pi)),
+                  hop=0.06 * abs(math.sin(ph)))
+
+
 def key_pop_scale(obj, f_start, target_scale=1.0):
     """Animate scale from 0 -> 1.15 -> 1.0 over 10 frames (never pop visibility in 1 frame)."""
     if not obj:
@@ -310,6 +330,7 @@ elif SLOT == "slot3_curb":
     insp.key(f_slap - 14, turn=0.35, lean=-8.0, aRx=0.7, aRy=2.9, fR=1.0)
     insp.key(f_slap + 2, lean=14.0, squash=0.9, aRx=0.85, aRy=2.25, fR=1.0)
     insp.key(f_slap + 14, lean=0.0, squash=1.0, aRx=0.45, aRy=1.8, fR=1.0)
+    key_walk(insp, insp_root, 1, max(20, f_slap - 14))
 
     key_pop_scale(W["bill_due"], f_slap, 1.0)
 
@@ -428,6 +449,7 @@ elif SLOT == "slot5_loophole":
     apply_expr(insp, f_zero - 8, "sad")
     insp.key(f_zero - 24, lean=-10.0, tilt=-12.0, aLx=-0.65, aLy=2.3, fL=1.0)
     insp.key(f_zero, turn=0.45, dir=1.0, lean=6.0)
+    key_walk(insp, insp_root5, f_weeks + 12, NF)
 
     # Cloud race during "Weeks later" + smooth scale-in/out on rule_scroll & ledger
     def loophole_hook(f):

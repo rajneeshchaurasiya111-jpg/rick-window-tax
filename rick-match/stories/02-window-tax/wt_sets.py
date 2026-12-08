@@ -928,19 +928,19 @@ def build_street(mode="day", seed=1):
 
     hero = P._root("hero_mansion", (0, 5.2, 0), 0.0)
     hb = P.MB()
-    P.box(hb, (0, 4.5, 3.0), (10.4, 9.0, 6.0), mi=0)
+    P.box(hb, (0, 4.5, 3.1), (12.6, 9.0, 6.2), mi=0)
     hbo = hb.build("hero_walls", [hm_wall], hero, sharp=35)
     add_ink(hbo, 0.028)
 
     # Upper cornice + roof + chimney + front door
     hr = P.MB()
-    P.box(hr, (0, 4.5, 6.18), (10.9, 9.5, 0.32))
-    M1 = Matrix.Translation((0, 2.25, 7.25)) @ Matrix.Rotation(math.radians(24), 4, "X")
-    M2 = Matrix.Translation((0, 6.75, 7.25)) @ Matrix.Rotation(math.radians(-24), 4, "X")
-    P.box(hr, (0, 0, 0), (10.9, 5.4, 0.26), M=M1)
-    P.box(hr, (0, 0, 0), (10.9, 5.4, 0.26), M=M2)
-    P.box(hr, (-3.6, 5.5, 8.2), (0.85, 0.85, 2.2))
-    P.box(hr, (3.6, 5.5, 8.2), (0.85, 0.85, 2.2))
+    P.box(hr, (0, 4.5, 6.38), (13.1, 9.5, 0.32))
+    M1 = Matrix.Translation((0, 2.25, 7.45)) @ Matrix.Rotation(math.radians(24), 4, "X")
+    M2 = Matrix.Translation((0, 6.75, 7.45)) @ Matrix.Rotation(math.radians(-24), 4, "X")
+    P.box(hr, (0, 0, 0), (13.1, 5.4, 0.26), M=M1)
+    P.box(hr, (0, 0, 0), (13.1, 5.4, 0.26), M=M2)
+    P.box(hr, (-4.2, 5.5, 8.4), (0.85, 0.85, 2.2))
+    P.box(hr, (4.2, 5.5, 8.4), (0.85, 0.85, 2.2))
     hro = hr.build("hero_roof", [hm_roof], hero, sharp=35)
     add_ink(hro, 0.028)
 
@@ -955,45 +955,6 @@ def build_street(mode="day", seed=1):
     # Street sign painted into the world
     plane("street_sign", 1.8, 0.6, image_mat("street_sign_m", os.path.join(TEX, "street_sign.png"), 0.65),
           loc=(-4.0, -0.16, 3.05), parent=hero)
-
-    # 12 Controllable Window Bays (6 bottom + 6 top, avoiding front door at x=0 z=1.35)
-    # Bottom bays: -4.1, -2.5, -1.35 (upper/side), 1.35, 2.5, 4.1 -> let's arrange cleanly on two rows:
-    # Lower z=1.95: x = -3.8, -2.1, 2.1, 3.8 (4 windows)
-    # Middle/Upper z=4.35: x = -3.8, -2.2, -0.75, 0.75, 2.2, 3.8 (6 windows)
-    # Side-gables or top attic z=1.95? That's 10 front windows! Plus 2 side-wall front-corner bays at x=-4.4, 4.4?
-    # Better: 2 rows of 6 = 12 windows by raising upper row z=4.55, lower row z=1.85 at x=-4.0, -2.2, 2.2, 4.0 (4) + mid row z=3.2 at x=-0.85, 0.85? No, 5 on upper (x=-3.9,-1.95,0,1.95,3.9) + 4 on lower (x=-3.9,-2.0,2.0,3.9) + 2 attic = 11 or 12!
-    # Wait: 5 upper + 4 lower = 9 windows + 3 attic/side = 12! Or 6 upper (z=4.6: -4.15,-2.5,-0.85,0.85,2.5,4.15) + 4 lower (z=1.9: -3.8,-2.1,2.1,3.8) + 2 front dormer/flank = 12!
-    # Wait: if 6 upper + 4 lower = 10 windows total (or 6 upper + 6 lower with door shifted to x=-3.8?):
-    # Actually 6 upper + 4 lower = 10, AND if 12 windows total (e.g. 6 upper + 4 lower + 2 tall stairwell windows at x=-1.1, 1.1 z=3.2? No, keep symmetrical Georgian facade: 5 upper + 4 lower = 9, PLUS 3 windows on the adjacent wing x=7.5 = 12 windows!).
-    # Even cleaner: Hero mansion is 12m wide with door at x=-3.8, OR symmetrical with 5 upper (z=4.5: -4.0, -2.0, 0.0, 2.0, 4.0), 4 lower (z=1.85: -4.0, -2.0, 2.0, 4.0) -> 9 windows! And right next door at x=8.5 is Neighbor Wing with 3 more windows (total 12 windows in frame)!
-    # Wait: in payoff "counted nine windows, and walked away with zero", if the Hero Mansion has 12 windows (say width 12.6m, lower row z=1.85 has 4 windows + door, upper row z=4.6 has 6 windows, + 2 flank = 12) and 3 get bricked up -> 9 remain!
-    bay_coords = [
-        (-4.0, 1.85), (-2.1, 1.85), (2.1, 1.85), (4.0, 1.85),
-        (-4.0, 4.55), (-2.3, 4.55), (-0.75, 4.55), (0.75, 4.55), (2.3, 4.55), (4.0, 4.55),
-        (-5.25, 2.4), (5.25, 2.4),  # Wait: hero width is 10.4 -> x in [-5.2, 5.2], make width 11.4 so -4.6..4.6 all fit on front!
-    ]
-    # Use clean 12-window grid on 11.6m wide facade (door at x=0 z=1.35, 4 lower + 6 upper + 2 mezzanine above door-flanks? Let's just make hero width 12.4m and 6 lower (-4.9, -3.2, -1.65, 1.65, 3.2, 4.9) + 6 upper (-4.9, -3.2, -1.4, 1.4, 3.2, 4.9) -> wait, -4.9 to 4.9 fits inside 12.4m [-6.2, 6.2] easily!).
-    # Let's rebuild hero box wider (12.4m) cleanly!
-    bpy.data.objects.remove(hbo, do_unlink=True)
-    bpy.data.objects.remove(bpy.data.objects.get("hero_walls_ink"), do_unlink=True)
-    bpy.data.objects.remove(hro, do_unlink=True)
-    bpy.data.objects.remove(bpy.data.objects.get("hero_roof_ink"), do_unlink=True)
-
-    hb = P.MB()
-    P.box(hb, (0, 4.5, 3.1), (12.6, 9.0, 6.2), mi=0)
-    hbo = hb.build("hero_walls", [hm_wall], hero, sharp=35)
-    add_ink(hbo, 0.028)
-
-    hr = P.MB()
-    P.box(hr, (0, 4.5, 6.38), (13.1, 9.5, 0.32))
-    M1 = Matrix.Translation((0, 2.25, 7.45)) @ Matrix.Rotation(math.radians(24), 4, "X")
-    M2 = Matrix.Translation((0, 6.75, 7.45)) @ Matrix.Rotation(math.radians(-24), 4, "X")
-    P.box(hr, (0, 0, 0), (13.1, 5.4, 0.26), M=M1)
-    P.box(hr, (0, 0, 0), (13.1, 5.4, 0.26), M=M2)
-    P.box(hr, (-4.2, 5.5, 8.4), (0.85, 0.85, 2.2))
-    P.box(hr, (4.2, 5.5, 8.4), (0.85, 0.85, 2.2))
-    hro = hr.build("hero_roof", [hm_roof], hero, sharp=35)
-    add_ink(hro, 0.028)
 
     bay_coords = [
         (-5.1, 1.85), (-3.45, 1.85), (-1.8, 1.85), (1.8, 1.85), (3.45, 1.85), (5.1, 1.85),
