@@ -1,0 +1,245 @@
+"""Assemble 02-window-tax rendered slots + burned 1-2 word captions + Freesound CC0/CC-BY SFX & music -> final MP4.
+Usage:
+    python -I wt_assemble.py --frames-root DIR --out OUT.mp4 [--no-fetch]
+"""
+import os, sys, json, re, math, subprocess, argparse
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+PROJ = os.path.abspath(os.path.join(ROOT, ".."))
+LIB = os.path.join(PROJ, "sfx_library")
+FPS = 24
+W, H = 1080, 1920
+
+
+def _norm(w):
+    return "".join(c for c in w.lower() if c.isalnum())
+
+
+def find_word_t(words, phrase, default_t):
+    tgt = [_norm(x) for x in phrase.split()]
+    for i in range(len(words) - len(tgt) + 1):
+        if [_norm(words[i + k]["w"]) for k in range(len(tgt))] == tgt:
+            return float(words[i]["s"])
+    return default_t
+
+
+def build_ass_captions(words, out_ass):
+    """1-2 word bold white captions with black outline centered at 70% height (Research PDF §7.5)."""
+    # Group into 1-2 word chunks (pair very short words <=3 chars with the next word)
+    groups = []
+    i = 0
+    while i < len(words):
+        w1 = words[i]["w"]
+        s = words[i]["s"]
+        e = words[i]["e"]
+        if i + 1 < len(words) and len(_norm(w1)) <= 3 and len(_norm(words[i + 1]["w"])) <= 6 and (words[i + 1]["s"] - e) < 0.15:
+            txt = f"{w1} {words[i + 1]['w']}"
+            e = words[i + 1]["e"]
+            i += 2
+        else:
+            txt = w1
+            i += 1
+        groups.append((s, max(s + 0.08, e), txt))
+
+    def fmt_t(t):
+        h = int(t // 3600)
+        m = int((t % 3600) // 60)
+        s = t % 60.0
+        return f"{h}:{m:02d}:{s:05.2f}"
+
+    # 70% down from top = 30% up from bottom -> MarginV = round(1920 * 0.30) = 576
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,88,&H00FFFFFF,&H00FFFFFF,&H00121018,&H00000000,-1,0,0,0,100,100,0,0,1,9,0,2,60,60,576,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    lines = [header]
+    for k, (s, e, txt) in enumerate(groups):
+        if k + 1 < len(groups) and e > groups[k + 1][0]:
+            e = groups[k + 1][0]
+        clean = txt.replace("{", "").replace("}", "")
+        lines.append(f"Dialogue: 0,{fmt_t(s)},{fmt_t(e)},Cap,,0,0,0,,{clean}\n")
+    with open(out_ass, "w", encoding="utf-8") as fh:
+        fh.writelines(lines)
+
+
+def fetch_sfx_library():
+    fetch_py = os.path.join(LIB, "fetch_freesound.py")
+    queries = [
+        ("foley", "1", "brick stone scrape", "coins jingle", "paper slap", "wooden door slam", "footsteps cobblestone", "paintbrush"),
+        ("music", "1", "calm acoustic lute medieval"),
+    ]
+    for cat, n, *qs in queries:
+        try:
+            subprocess.run([sys.executable, "-I", fetch_py, cat, n] + qs, check=False)
+        except Exception as e:
+            print("fetch_freesound warning:", e, flush=True)
+
+
+def load_manifest():
+    man = os.path.join(LIB, "manifest.jsonl")
+    if not os.path.exists(man):
+        return []
+    out = []
+    for line in open(man, encoding="utf-8"):
+        line = line.strip()
+        if line:
+            out.append(json.loads(line))
+    return out
+
+
+def pick_audio(entries, cat_prefix, keyword):
+    for r in entries:
+        if r["file"].startswith(cat_prefix) and keyword in (r.get("query", "") + " " + r.get("title", "")).lower():
+            fp = os.path.join(LIB, r["file"])
+            if os.path.exists(fp):
+                return fp, r
+    for r in entries:
+        if r["file"].startswith(cat_prefix):
+            fp = os.path.join(LIB, r["file"])
+            if os.path.exists(fp):
+                return fp, r
+    return None, None
+
+
+def loudest(path, win=0.25):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                         capture_output=True).stdout
+    x = np.frombuffer(raw, np.int16).astype(np.float32)
+    if len(x) < 100:
+        return 0.0
+    n = max(1, int(win * 8000))
+    e = np.convolve(x * x, np.ones(n), "valid")
+    return max(0.0, float(e.argmax()) / 8000.0 - 0.12)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--frames-root", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--no-fetch", action="store_true")
+    args = ap.parse_args()
+
+    slots_meta = json.load(open(os.path.join(HERE, "shots", "slots.json"), encoding="utf-8"))
+    words = json.load(open(os.path.join(PROJ, "audio", "vo_words.json"), encoding="utf-8"))
+    vo_path = os.path.join(PROJ, "audio", "vo_master.wav")
+
+    work = os.path.join(HERE, "work_assemble")
+    os.makedirs(work, exist_ok=True)
+
+    # 1. Collect all frames across slots into one ffconcat list
+    lst = os.path.join(work, "_frames.txt")
+    n_all = 0
+    last_f = None
+    with open(lst, "w", encoding="utf-8") as fh:
+        for sl in slots_meta["slots"]:
+            sdir = os.path.join(args.frames_root, sl["slot"])
+            for f in range(1, sl["nf"] + 1):
+                fp = os.path.join(sdir, f"f{f:04d}.png")
+                if not os.path.exists(fp):
+                    raise FileNotFoundError(f"Missing frame {fp}")
+                fh.write(f"file '{fp.replace(chr(92), '/')}'\nduration {1.0 / FPS:.6f}\n")
+                last_f = fp
+                n_all += 1
+        fh.write(f"file '{last_f.replace(chr(92), '/')}'\n")
+    T = n_all / FPS
+
+    # 2. Burn 1-2 word captions at 70% height
+    ass_path = os.path.join(work, "captions.ass")
+    build_ass_captions(words, ass_path)
+    vid_cap = os.path.join(work, "_video_cap.mp4")
+    ass_esc = ass_path.replace("\\", "/").replace(":", "\\:")
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+        "-vf", f"scale={W}:{H}:flags=lanczos,fps={FPS},ass='{ass_esc}',format=yuv420p",
+        "-frames:v", str(n_all), "-c:v", "libx264", "-crf", "16", "-preset", "slow", vid_cap
+    ], check=True)
+
+    # 3. Fetch CC0 Freesound audio & build foley mix
+    if not args.no_fetch:
+        fetch_sfx_library()
+    entries = load_manifest()
+    music_fp, music_rec = pick_audio(entries, "music", "lute")
+
+    cues_spec = [
+        (find_word_t(words, "grabbed a stack", 0.2), "brick", 1.8, -36, "auto", "bricks stacked"),
+        (find_word_t(words, "Two shillings", 14.5), "coins", 2.0, -35, "auto", "coins piling"),
+        (find_word_t(words, "ten windows", 16.5), "coins", 1.5, -36, "auto", "ten window coins"),
+        (find_word_t(words, "slapping huge", 23.0), "paper", 0.9, -32, "auto", "tax bill slap"),
+        (find_word_t(words, "nailed wooden", 28.0), "shutter", 1.2, -33, "auto", "shutter slam"),
+        (find_word_t(words, "doubled the bill", 37.5), "paper", 0.9, -32, "auto", "double bill slap"),
+        (find_word_t(words, "Weeks later", 40.5), "footsteps", 2.4, -39, 0.5, "inspector marching"),
+        (find_word_t(words, "mortared bricks", 51.0), "brick", 2.0, -37, "auto", "mortaring bricks"),
+        (find_word_t(words, "painted fake", 53.5), "paintbrush", 1.6, -38, 0.2, "painting curtains"),
+        (find_word_t(words, "walked away", 60.0), "footsteps", 2.0, -38, 1.0, "walking away with zero"),
+    ]
+
+    foley_used = []
+    credits = ["# Audio Credits (CC0 / CC BY Freesound)\n"]
+    for t_s, kw, dur, lufs, off, why in cues_spec:
+        fp, rec = pick_audio(entries, "foley", kw)
+        if fp:
+            foley_used.append((t_s, fp, dur, lufs, off, why))
+            credits.append(f"- **{why}**: {rec['title']} by {rec['user']} ({rec['licence']}) — {rec['page']}\n")
+    if music_rec:
+        credits.append(f"- **Music Bed**: {music_rec['title']} by {music_rec['user']} ({music_rec['licence']}) — {music_rec['page']}\n")
+    open(os.path.join(HERE, "CREDITS_SFX.md"), "w", encoding="utf-8").writelines(credits)
+
+    ins = ["-i", vo_path]
+    fc = [f"[0:a]aresample=48000,loudnorm=I=-14:TP=-2:LRA=2.3,aresample=48000,apad[vo]"]
+    mix_labels = "[vo]"
+    idx = 1
+
+    if music_fp:
+        ins += ["-i", music_fp]
+        fc.append(f"[{idx}:a]aresample=48000,aloop=loop=-1:size=2e9,atrim=0:{T:.3f},"
+                  f"loudnorm=I=-31:TP=-9:LRA=7,aresample=48000,afade=t=in:d=1.5,"
+                  f"afade=t=out:st={max(0.5, T - 2.5):.3f}:d=2.5[mu]")
+        mix_labels += "[mu]"
+        idx += 1
+
+    for t_s, fp, dur, lufs, off, why in foley_used:
+        ins += ["-i", fp]
+        st = loudest(fp) if off == "auto" else float(off)
+        fo = min(0.35, dur * 0.4)
+        fc.append(
+            f"[{idx}:a]aresample=48000,atrim={st:.3f}:{st + dur:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:d=0.02,afade=t=out:st={max(0.02, dur - fo):.3f}:d={fo:.3f},"
+            f"loudnorm=I={lufs}:TP=-9,aresample=48000,adelay={int(t_s * 1000)}:all=1[f{idx}]"
+        )
+        mix_labels += f"[f{idx}]"
+        idx += 1
+
+    n_mix = 1 + (1 if music_fp else 0) + len(foley_used)
+    fc.append(f"{mix_labels}amix=inputs={n_mix}:normalize=0:duration=first,atrim=0:{T:.3f},alimiter=limit=0.89[a]")
+    mixed = os.path.join(work, "_mix.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[a]", "-ar", "48000", mixed], check=True)
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-i", vid_cap, "-i", mixed,
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        "-shortest", "-movflags", "+faststart", args.out
+    ], check=True)
+
+    fz = subprocess.run(["ffmpeg", "-v", "info", "-i", args.out, "-vf", "freezedetect=n=0.001:d=0.2", "-map", "0:v", "-f", "null", "-"],
+                        capture_output=True, text=True).stderr
+    starts = re.findall(r"freeze_start: ([\d.]+)", fz)
+    lu = subprocess.run(["ffmpeg", "-v", "info", "-i", args.out, "-af", "ebur128", "-f", "null", "-"],
+                        capture_output=True, text=True).stderr
+    lufs_v = re.findall(r"I:\s+(-?[\d.]+) LUFS", lu)
+    print(f"ASSEMBLE DONE: {args.out} | frames={n_all} ({T:.2f}s) | freezes={len(starts)} | LUFS={lufs_v[-1] if lufs_v else '?'}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

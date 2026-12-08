@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+rick-match/assets/
+rick-match/stories/02-window-tax/shots/
+rick-match/stories/02-window-tax/rig/faces/
+rick-match/stories/02-window-tax/dbg/
+rick-match/stories/02-window-tax/work_assemble/
+rick-match/stories/02-window-tax/tex/
+sfx_library/foley/
+sfx_library/music/
+sfx_library/manifest.jsonl
+audio/vo_paced.wav
+audio/vo_master.mp3
