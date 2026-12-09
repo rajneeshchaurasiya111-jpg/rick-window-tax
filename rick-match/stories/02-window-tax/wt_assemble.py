@@ -58,7 +58,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,DejaVu Sans,88,&H00FFFFFF,&H00FFFFFF,&H00121018,&H00000000,-1,0,0,0,100,100,0,0,1,9,0,2,60,60,576,1
+Style: Cap,DejaVu Sans,108,&H00FFFFFF,&H00FFFFFF,&H00121018,&H00000000,-1,0,0,0,100,100,0,0,1,11,0,2,60,60,540,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -76,8 +76,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def fetch_sfx_library():
     fetch_py = os.path.join(LIB, "fetch_freesound.py")
     queries = [
-        ("foley", "1", "brick stone scrape", "coins jingle", "paper slap", "wooden door slam", "footsteps cobblestone", "paintbrush"),
-        ("music", "1", "calm acoustic lute medieval"),
+        ("foley", "1", "brick", "coins", "paper", "door slam", "footsteps", "brush"),
+        ("music", "1", "acoustic guitar", "ambient piano"),
     ]
     for cat, n, *qs in queries:
         try:
@@ -180,18 +180,20 @@ def main():
     if not args.no_fetch:
         fetch_sfx_library()
     entries = load_manifest()
-    music_fp, music_rec = pick_audio(entries, "music", "lute")
+    music_fp, music_rec = pick_audio(entries, "music", "acoustic")
+    if not music_fp:
+        music_fp, music_rec = pick_audio(entries, "music", "piano")
 
     cues_spec = [
         (find_word_t(words, "grabbed a stack", 0.2), "brick", 1.8, -36, "auto", "bricks stacked"),
         (find_word_t(words, "Two shillings", 14.5), "coins", 2.0, -35, "auto", "coins piling"),
         (find_word_t(words, "ten windows", 16.5), "coins", 1.5, -36, "auto", "ten window coins"),
         (find_word_t(words, "slapping huge", 23.0), "paper", 0.9, -32, "auto", "tax bill slap"),
-        (find_word_t(words, "nailed wooden", 28.0), "shutter", 1.2, -33, "auto", "shutter slam"),
+        (find_word_t(words, "nailed wooden", 28.0), "door", 1.2, -33, "auto", "shutter slam"),
         (find_word_t(words, "doubled the bill", 37.5), "paper", 0.9, -32, "auto", "double bill slap"),
         (find_word_t(words, "Weeks later", 40.5), "footsteps", 2.4, -39, 0.5, "inspector marching"),
         (find_word_t(words, "mortared bricks", 51.0), "brick", 2.0, -37, "auto", "mortaring bricks"),
-        (find_word_t(words, "painted fake", 53.5), "paintbrush", 1.6, -38, 0.2, "painting curtains"),
+        (find_word_t(words, "painted fake", 53.5), "brush", 1.6, -38, 0.2, "painting curtains"),
         (find_word_t(words, "walked away", 60.0), "footsteps", 2.0, -38, 1.0, "walking away with zero"),
     ]
 
@@ -207,7 +209,7 @@ def main():
     open(os.path.join(HERE, "CREDITS_SFX.md"), "w", encoding="utf-8").writelines(credits)
 
     ins = ["-i", vo_path]
-    fc = [f"[0:a]aresample=48000,loudnorm=I=-14:TP=-2:LRA=2.3,aresample=48000,apad[vo]"]
+    fc = [f"[0:a]aresample=48000,loudnorm=I=-14.5:TP=-2.0:LRA=2.3,aresample=48000,apad[vo]"]
     mix_labels = "[vo]"
     idx = 1
 
@@ -235,7 +237,7 @@ def main():
         idx += 1
 
     n_mix = 1 + (1 if music_fp else 0) + len(foley_used)
-    fc.append(f"{mix_labels}amix=inputs={n_mix}:normalize=0:duration=first,atrim=0:{T:.3f},alimiter=limit=0.89[a]")
+    fc.append(f"{mix_labels}amix=inputs={n_mix}:normalize=0:duration=first,atrim=0:{T:.3f},alimiter=limit=0.80[a]")
     mixed = os.path.join(work, "_mix.wav")
     subprocess.run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[a]", "-ar", "48000", mixed], check=True)
 
