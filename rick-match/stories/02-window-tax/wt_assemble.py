@@ -123,6 +123,15 @@ def loudest(path, win=0.25):
     return max(0.0, float(e.argmax()) / 8000.0 - 0.12)
 
 
+def _dur(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "default=noprint_wrappers=1:nokey=1", path], capture_output=True, text=True).stdout.strip()
+    try:
+        return float(out)
+    except Exception:
+        return 2.0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames-root", required=True)
@@ -130,6 +139,8 @@ def main():
     ap.add_argument("--no-fetch", action="store_true")
     args = ap.parse_args()
 
+    frames_root = os.path.abspath(args.frames_root)
+    out_mp4 = os.path.abspath(args.out)
     slots_meta = json.load(open(os.path.join(HERE, "shots", "slots.json"), encoding="utf-8"))
     words = json.load(open(os.path.join(PROJ, "audio", "vo_words.json"), encoding="utf-8"))
     vo_path = os.path.join(PROJ, "audio", "vo_master.wav")
@@ -137,13 +148,13 @@ def main():
     work = os.path.join(HERE, "work_assemble")
     os.makedirs(work, exist_ok=True)
 
-    # 1. Collect all frames across slots into one ffconcat list
+    # 1. Collect all frames across slots into one ffconcat list (absolute paths!)
     lst = os.path.join(work, "_frames.txt")
     n_all = 0
     last_f = None
     with open(lst, "w", encoding="utf-8") as fh:
         for sl in slots_meta["slots"]:
-            sdir = os.path.join(args.frames_root, sl["slot"])
+            sdir = os.path.join(frames_root, sl["slot"])
             for f in range(1, sl["nf"] + 1):
                 fp = os.path.join(sdir, f"f{f:04d}.png")
                 if not os.path.exists(fp):
@@ -161,7 +172,7 @@ def main():
     ass_esc = ass_path.replace("\\", "/").replace(":", "\\:")
     subprocess.run([
         "ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
-        "-vf", f"scale={W}:{H}:flags=lanczos,fps={FPS},ass='{ass_esc}',format=yuv420p",
+        "-vf", f"scale={W}:{H}:flags=lanczos,fps={FPS},ass={ass_esc},format=yuv420p",
         "-frames:v", str(n_all), "-c:v", "libx264", "-crf", "16", "-preset", "slow", vid_cap
     ], check=True)
 
@@ -210,11 +221,14 @@ def main():
 
     for t_s, fp, dur, lufs, off, why in foley_used:
         ins += ["-i", fp]
+        cdur = _dur(fp)
         st = loudest(fp) if off == "auto" else float(off)
-        fo = min(0.35, dur * 0.4)
+        st = min(st, max(0.0, cdur - 0.35))
+        use_d = min(dur, max(0.25, cdur - st))
+        fo = min(0.35, use_d * 0.4)
         fc.append(
-            f"[{idx}:a]aresample=48000,atrim={st:.3f}:{st + dur:.3f},asetpts=PTS-STARTPTS,"
-            f"afade=t=in:d=0.02,afade=t=out:st={max(0.02, dur - fo):.3f}:d={fo:.3f},"
+            f"[{idx}:a]aresample=48000,atrim={st:.3f}:{st + use_d:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:d=0.02,afade=t=out:st={max(0.02, use_d - fo):.3f}:d={fo:.3f},"
             f"loudnorm=I={lufs}:TP=-9,aresample=48000,adelay={int(t_s * 1000)}:all=1[f{idx}]"
         )
         mix_labels += f"[f{idx}]"
@@ -225,20 +239,20 @@ def main():
     mixed = os.path.join(work, "_mix.wav")
     subprocess.run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[a]", "-ar", "48000", mixed], check=True)
 
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
     subprocess.run([
         "ffmpeg", "-v", "error", "-y", "-i", vid_cap, "-i", mixed,
         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-        "-shortest", "-movflags", "+faststart", args.out
+        "-shortest", "-movflags", "+faststart", out_mp4
     ], check=True)
 
-    fz = subprocess.run(["ffmpeg", "-v", "info", "-i", args.out, "-vf", "freezedetect=n=0.001:d=0.2", "-map", "0:v", "-f", "null", "-"],
+    fz = subprocess.run(["ffmpeg", "-v", "info", "-i", out_mp4, "-vf", "freezedetect=n=0.001:d=0.2", "-map", "0:v", "-f", "null", "-"],
                         capture_output=True, text=True).stderr
     starts = re.findall(r"freeze_start: ([\d.]+)", fz)
-    lu = subprocess.run(["ffmpeg", "-v", "info", "-i", args.out, "-af", "ebur128", "-f", "null", "-"],
+    lu = subprocess.run(["ffmpeg", "-v", "info", "-i", out_mp4, "-af", "ebur128", "-f", "null", "-"],
                         capture_output=True, text=True).stderr
     lufs_v = re.findall(r"I:\s+(-?[\d.]+) LUFS", lu)
-    print(f"ASSEMBLE DONE: {args.out} | frames={n_all} ({T:.2f}s) | freezes={len(starts)} | LUFS={lufs_v[-1] if lufs_v else '?'}", flush=True)
+    print(f"ASSEMBLE DONE: {out_mp4} | frames={n_all} ({T:.2f}s) | freezes={len(starts)} | LUFS={lufs_v[-1] if lufs_v else '?'}", flush=True)
 
 
 if __name__ == "__main__":
