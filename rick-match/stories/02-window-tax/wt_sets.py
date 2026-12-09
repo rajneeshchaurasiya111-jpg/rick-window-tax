@@ -312,6 +312,12 @@ def add_ink(obj, thick=0.02):
     d.name = obj.name + "_ink"
     for cc in obj.users_collection:
         cc.objects.link(d)
+    d.parent = obj
+    d.matrix_parent_inverse = Matrix.Identity(4)
+    d.location = (0, 0, 0)
+    d.rotation_euler = (0, 0, 0)
+    d.scale = (1, 1, 1)
+    d.hide_render = obj.hide_render
     for sl in d.material_slots:
         sl.link = "OBJECT"
         sl.material = ink_mat()
@@ -324,6 +330,15 @@ def add_ink(obj, thick=0.02):
     d.visible_glossy = False
     d.visible_transmission = False
     return d
+
+
+def set_hide(obj, hide):
+    if obj is None:
+        return
+    obj.hide_render = hide
+    ink = bpy.data.objects.get(obj.name + "_ink")
+    if ink is not None:
+        ink.hide_render = hide
 
 
 def flat_mat(name, col, rough=0.6, emit=0.0, metal=0.0, coat=0.0):
@@ -763,7 +778,7 @@ def plane(name, w, h, mat, loc=(0, 0, 0), rot=(0, 0, 0), parent=None):
 
 
 def M_brick(c="#a85640", name="brick_wt"):
-    return P.tex_mat(name, "castle_brick_01", c, contrast=0.75, size=1.4, rough=0.82, bump=0.45, nmap=0.8, mottle=0.25)
+    return P.tex_mat(name, "castle_brick_01", c, contrast=0.75, size=1.4, rough=0.82, bump=0.45, nmap=0.8, mottle=0.25, tex_rot=math.radians(90))
 
 
 def M_plaster(c="#dfd5be", name="plaster_wt"):
@@ -850,16 +865,15 @@ def _window_bay(idx, x, z, parent, brick_mat, wood_mat, glass_mat, fake_mat):
         piv = P._root(f"win_{idx}_sh_{sd}", (px, -0.09, 0.0), 0.0, parent=bay)
         sm = P.MB()
         P.box(sm, (-0.27 if sd == "L" else 0.27, 0.0, 0.0), (0.52, 0.06, 1.34), grain=2)
-        so = sm.build(f"win_{idx}_sh_{sd}_m", [wood_mat], piv, sharp=35)
-        add_ink(so, 0.01)
+        sm.build(f"win_{idx}_sh_{sd}_m", [wood_mat], piv, sharp=35)
 
     # Loose boards (with slight crack gap)
     bm = P.MB()
     P.box(bm, (0, -0.14, 0.34), (1.26, 0.06, 0.34), grain=0)
     P.box(bm, (0, -0.14, -0.22), (1.26, 0.06, 0.34), grain=0)
     bo = bm.build(f"win_{idx}_boards", [M_wood("#9a7248", "loose_board")], bay, sharp=35)
-    add_ink(bo, 0.01)
     bo.hide_render = True
+    add_ink(bo, 0.008)
 
     # Brick-in fill block
     brm = P.MB()
@@ -954,7 +968,7 @@ def build_street(mode="day", seed=1):
 
     # Street sign painted into the world
     plane("street_sign", 1.8, 0.6, image_mat("street_sign_m", os.path.join(TEX, "street_sign.png"), 0.65),
-          loc=(-4.0, -0.16, 3.05), parent=hero)
+          loc=(-2.1, -0.16, 3.12), parent=hero)
 
     bay_coords = [
         (-5.1, 1.85), (-3.45, 1.85), (-1.8, 1.85), (1.8, 1.85), (3.45, 1.85), (5.1, 1.85),
@@ -1003,7 +1017,7 @@ def build_street(mode="day", seed=1):
         for px in (-1.1, 1.1):
             for py in (-0.42, 0.42):
                 P.box(sm, (px, py, 1.6), (0.1, 0.1, 3.2), grain=2)
-        P.box(sm, (0, -0.45, 4.05), (2.5, 0.07, 0.07), grain=0)  # safety rail
+        P.box(sm, (0, 0.44, 3.95), (2.5, 0.07, 0.07), grain=0)  # back safety rail
         so = sm.build("scaffold_m", [M_wood("#7a5838", "scaf_wood")], scaf, sharp=35)
         add_ink(so, 0.012)
 
@@ -1058,18 +1072,14 @@ def set_window_state(idx, glass=True, shutter_ang=0.0, boards=False, bricks=Fals
     bd = bpy.data.objects.get(f"win_{idx}_boards")
     br = bpy.data.objects.get(f"win_{idx}_bricks")
     fk = bpy.data.objects.get(f"win_{idx}_fake")
-    if gl:
-        gl.hide_render = not glass
+    set_hide(gl, not glass)
     if shL:
         shL.rotation_euler = (0, 0, math.radians(-shutter_ang))
     if shR:
         shR.rotation_euler = (0, 0, math.radians(shutter_ang))
-    if bd:
-        bd.hide_render = not boards
-    if br:
-        br.hide_render = not bricks
-    if fk:
-        fk.hide_render = not fake
+    set_hide(bd, not boards)
+    set_hide(br, not bricks)
+    set_hide(fk, not fake)
 
 
 def build_treasury(seed=2):
@@ -1109,23 +1119,22 @@ def build_treasury(seed=2):
     dko = dk.build("treasury_desk", [cherry_m], room, sharp=35)
     add_ink(dko, 0.018)
 
-    # Royal decree scroll on desk / easel
-    dec = plane("decree_plane", 1.15, 1.45, image_mat("decree_m", os.path.join(TEX, "decree.png"), 0.55),
-                loc=(-0.55, 2.05, 1.55), rot=(math.radians(-18), 0, math.radians(10)), parent=room)
+    # Royal decree scroll centered on desk (clear of King and Inspector!)
+    dec = plane("decree_plane", 0.84, 1.05, image_mat("decree_m", os.path.join(TEX, "decree.png"), 0.55),
+                loc=(0.0, 1.95, 1.44), rot=(math.radians(-16), 0, 0), parent=room)
 
-    # 20 Coins ready to animate stacking on desk
+    # 20 Coins ready to animate stacking on desk (small neat metallic stacks)
     coins = []
     for k in range(20):
         col_i = 0 if k < 2 else (1 if k < 12 else 2)
         idx_in_col = k if k < 2 else (k - 2 if k < 12 else k - 12)
-        cx = 0.4 + col_i * 0.42
-        cy = 2.05
-        cz = 0.99 + idx_in_col * 0.042
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.14, depth=0.036, location=(cx, cy, cz))
+        cx = 0.55 + col_i * 0.24
+        cy = 1.95
+        cz = 0.99 + idx_in_col * 0.025
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.075, depth=0.022, location=(cx, cy, cz))
         c = bpy.context.active_object
         c.name = f"coin_{k}"
         c.data.materials.append(silver_m if col_i == 0 else gold_m)
-        add_ink(c, 0.007)
         c.scale = (0.001, 0.001, 0.001)
         c.hide_render = True
         coins.append((c, (cx, cy, cz)))
@@ -1153,14 +1162,14 @@ def build_dark_room(seed=3):
     room = P._root("dark_room", (0, 0, 0))
     rm = P.MB()
     P.box(rm, (0, 2, -0.05), (16, 16, 0.1))
-    # Back wall with two big windows at x = -1.6 and x = 1.6
-    P.box(rm, (-4.8, 4.5, 2.8), (4.6, 0.3, 5.6))
-    P.box(rm, (0.0, 4.5, 2.8), (1.4, 0.3, 5.6))
-    P.box(rm, (4.8, 4.5, 2.8), (4.6, 0.3, 5.6))
-    P.box(rm, (-1.6, 4.5, 0.7), (2.2, 0.3, 1.4))
-    P.box(rm, (1.6, 4.5, 0.7), (2.2, 0.3, 1.4))
-    P.box(rm, (-1.6, 4.5, 4.5), (2.2, 0.3, 2.2))
-    P.box(rm, (1.6, 4.5, 4.5), (2.2, 0.3, 2.2))
+    # Back wall with two big windows at x = -1.6 and x = 1.6 (strictly non-overlapping boxes!)
+    P.box(rm, (-4.9, 4.5, 2.8), (4.4, 0.3, 5.6))  # x in [-7.1, -2.7]
+    P.box(rm, (0.0, 4.5, 2.8), (1.0, 0.3, 5.6))   # x in [-0.5, +0.5]
+    P.box(rm, (4.9, 4.5, 2.8), (4.4, 0.3, 5.6))   # x in [+2.7, +7.1]
+    P.box(rm, (-1.6, 4.5, 0.7), (2.2, 0.3, 1.4))  # x in [-2.7, -0.5], z in [0.0, 1.4]
+    P.box(rm, (1.6, 4.5, 0.7), (2.2, 0.3, 1.4))   # x in [+0.5, +2.7], z in [0.0, 1.4]
+    P.box(rm, (-1.6, 4.5, 4.5), (2.2, 0.3, 2.2))  # x in [-2.7, -0.5], z in [3.4, 5.6]
+    P.box(rm, (1.6, 4.5, 4.5), (2.2, 0.3, 2.2))   # x in [+0.5, +2.7], z in [3.4, 5.6]
     P.box(rm, (0, 2, 5.7), (16, 16, 0.2))
     rm.build("dark_walls", [wall_m], room, sharp=35)
     fl = P.MB()
@@ -1193,8 +1202,8 @@ def build_dark_room(seed=3):
         bm = P.MB()
         P.box(bm, (1.6, 4.72, bz), (2.05, 0.08, 0.44), grain=0)
         bo = bm.build(f"out_board_{bz}", [M_wood("#8a623a", "board_out")], room, sharp=35)
-        add_ink(bo, 0.012)
         bo.hide_render = True
+        add_ink(bo, 0.01)
         boards.append(bo)
 
     # Table + candle lamp

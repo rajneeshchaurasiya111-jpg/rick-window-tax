@@ -60,7 +60,7 @@ def make_decree():
     _centered(d, (80, 90, 944, 260), "ROYAL DECREE\n1696", _font(72), "#5a1428")
     d.line([120, 280, 904, 280], fill="#241c14", width=6)
     body = "WINDOW TAX ACT\n\nBASE HOUSE:  2 SHILLINGS\n10+ WINDOWS:  +4 SHILLINGS\n20+ WINDOWS:  +8 SHILLINGS"
-    _centered(d, (80, 340, 944, 920), body, _font(54), "#1f1812")
+    _centered(d, (80, 340, 944, 920), body, _font(42), "#1f1812")
     d.ellipse([390, 960, 634, 1204], fill="#9e1c28", outline="#1a1210", width=9)
     _centered(d, (390, 960, 634, 1204), "KING", _font(58), "#f5dc9c")
     im.save(os.path.join(TEX, "decree.png"))

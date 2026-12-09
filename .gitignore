@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+_inspect_shards/
 rick-match/assets/
 rick-match/stories/02-window-tax/shots/
 rick-match/stories/02-window-tax/rig/faces/

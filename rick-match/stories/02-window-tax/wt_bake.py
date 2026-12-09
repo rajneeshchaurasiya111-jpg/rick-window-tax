@@ -176,7 +176,7 @@ def key_pop_scale(obj, f_start, target_scale=1.0):
     """Animate scale from 0 -> 1.15 -> 1.0 over 10 frames (never pop visibility in 1 frame)."""
     if not obj:
         return
-    obj.hide_render = False
+    WS.set_hide(obj, False)
     obj.keyframe_insert("hide_render", frame=max(1, f_start - 1))
     obj.scale = (0.001, 0.001, 0.001)
     obj.keyframe_insert("scale", frame=max(1, f_start - 1))
@@ -222,15 +222,15 @@ if SLOT == "slot1_hook":
     f_mock = f_of("His neighbors", 0.48)
 
     KEYS = [
-        (1, V(-3.8, -1.2, 2.55), V(-1.4, 4.7, 2.75), 30.0),
-        (max(20, f_mock - 18), V(-3.1, -0.3, 2.7), V(-1.45, 4.7, 2.85), 34.0),
+        (1, V(-3.6, -1.6, 2.35), V(-1.45, 4.7, 2.65), 26.0),
+        (max(20, f_mock - 18), V(-2.9, -0.8, 2.5), V(-1.4, 4.7, 2.7), 29.0),
         (f_mock + 14, V(2.4, -3.6, 1.55), V(0.8, 3.8, 1.75), 24.0),
         (NF, V(2.65, -3.4, 1.58), V(0.75, 3.85, 1.78), 24.5),
     ]
     PATH = R4.FlowCamL(KEYS)
     PATH.key_camera(cam, range(1, NF + 1))
 
-    he = TR.Toon("he", "he_wt", 1.72, W["key"], cam, seed=1, root=lambda f: V(-1.45, 4.15, 1.55))
+    he = TR.Toon("he", "he_wt", 1.72, W["key"], cam, seed=1, root=lambda f: V(-1.25, 4.3, 1.35))
     n1 = TR.Toon("n1", "neighbor1", 1.68, W["key"], cam, seed=2, root=lambda f: V(1.6, 1.4, 0.0))
     n2 = TR.Toon("n2", "neighbor2", 1.74, W["key"], cam, seed=3, root=lambda f: V(2.8, 1.8, 0.0))
     TOONS = [he, n1, n2]
@@ -265,16 +265,16 @@ elif SLOT == "slot2_tax":
     f_twenty = f_of("twenty", 0.88)
 
     KEYS = [
-        (1, V(-0.2, -3.1, 1.55), V(0.0, 2.1, 1.45), 30.0),
-        (max(18, f_coins - 18), V(0.15, -2.5, 1.48), V(-0.1, 2.05, 1.42), 34.0),
-        (f_coins + 16, V(0.75, -0.45, 1.52), V(0.72, 2.05, 1.15), 36.0),
-        (NF, V(0.88, -0.35, 1.48), V(0.82, 2.05, 1.18), 38.0),
+        (1, V(0.0, -3.3, 1.52), V(0.0, 2.1, 1.45), 28.0),
+        (max(18, f_coins - 18), V(0.1, -2.7, 1.48), V(0.0, 2.05, 1.42), 30.0),
+        (f_coins + 16, V(0.7, -0.5, 1.55), V(0.65, 2.05, 1.18), 32.0),
+        (NF, V(0.8, -0.4, 1.52), V(0.72, 2.05, 1.22), 33.5),
     ]
     PATH = R4.FlowCamL(KEYS)
     PATH.key_camera(cam, range(1, NF + 1))
 
-    king = TR.Toon("king", "king", 1.78, W["key"], cam, seed=4, root=lambda f: V(-0.9, 2.65, 0.0))
-    insp = TR.Toon("insp", "inspector", 1.80, W["key"], cam, seed=5, root=lambda f: V(1.15, 2.55, 0.0))
+    king = TR.Toon("king", "king", 1.78, W["key"], cam, seed=4, root=lambda f: V(-1.05, 2.65, 0.0))
+    insp = TR.Toon("insp", "inspector", 1.80, W["key"], cam, seed=5, root=lambda f: V(1.15, 2.65, 0.0))
     TOONS = [king, insp]
 
     apply_expr(king, 1, "proud")
@@ -343,16 +343,16 @@ elif SLOT == "slot4_dark":
     f_double = f_of("doubled", 0.88)
 
     KEYS = [
-        (1, V(-0.6, -2.5, 1.6), V(0.2, 3.2, 1.8), 26.0),
-        (f_shut + 14, V(0.4, -1.8, 1.65), V(1.1, 4.2, 2.2), 28.0),
+        (1, V(-0.4, -2.8, 1.55), V(0.1, 3.2, 1.7), 24.0),
+        (f_shut + 14, V(0.4, -1.8, 1.65), V(1.1, 4.2, 2.2), 26.0),
         (f_boards + 12, V(1.1, 0.5, 2.0), V(1.6, 4.5, 2.35), 32.0),
         (f_peek + 12, V(1.35, 2.35, 2.28), V(1.6, 4.7, 2.38), 40.0),
-        (NF, V(0.45, 0.45, 1.55), V(-0.3, 1.8, 1.35), 30.0),
+        (NF, V(0.1, -1.2, 1.55), V(-0.35, 1.8, 1.42), 26.0),
     ]
     PATH = R4.FlowCamL(KEYS)
     PATH.key_camera(cam, range(1, NF + 1))
 
-    he = TR.Toon("he", "he_wt", 1.72, W["key"], cam, seed=7, root=lambda f: V(-0.85, 2.2, 0.0))
+    he = TR.Toon("he", "he_wt", 1.72, W["key"], cam, seed=7, root=lambda f: V(-0.55, 2.3, 0.0))
     # Collector stands outside behind the window boards at y=5.15, x=1.6!
     insp = TR.Toon("insp", "inspector", 1.80, W["key"], cam, seed=8, root=lambda f: V(1.6, 5.25, 0.85))
     TOONS = [he, insp]
@@ -390,7 +390,7 @@ elif SLOT == "slot4_dark":
         W["bounce"].data.energy = W["sun"].data.energy * 0.42
         W["candle_pt"].data.energy = 90.0 + 40.0 * math.sin(f * 0.25)
         for bo in W["boards"]:
-            bo.hide_render = (f < f_boards)
+            WS.set_hide(bo, f < f_boards)
 
     HOOK_FNS.append(dark_hook)
     key_pop_scale(W["bill_2x"], f_double, 1.0)
@@ -404,8 +404,9 @@ elif SLOT == "slot5_loophole":
     f_years = f_of("155 years", 0.70)
     f_zero = f_of("with zero", 0.94)
 
-    # 9 windows remain glass (indices 0..8), 3 windows (9, 10, 11) sealed with brick + painted curtains!
-    for idx in (9, 10, 11):
+    # 9 windows remain glass (indices 0..8), 1 bricked-only (9) and 2 painted-curtain bricked (10, 11)!
+    WS.set_window_state(9, glass=False, bricks=True, fake=False)
+    for idx in (10, 11):
         WS.set_window_state(idx, glass=False, bricks=True, fake=True)
 
     KEYS = [
@@ -427,10 +428,12 @@ elif SLOT == "slot5_loophole":
 
     def insp_root5(f):
         if f < f_weeks + 12:
-            return V(1.6, -2.0, 0.0)
-        if f < f_zero - 10:
-            u = smooth(f_weeks + 12, f_zero - 26, f)
-            return V(1.8 - 1.2 * u, -0.8 + 2.8 * u, 0.0)
+            return V(2.8, 2.2, 0.0)
+        if f < f_years:
+            return V(2.5, 2.4, 0.0)
+        if f < f_zero - 12:
+            u = smooth(f_years, f_zero - 14, f)
+            return V(2.5 - 1.9 * u, 2.4 - 0.4 * u, 0.0)
         if f < f_zero:
             return V(0.6, 2.0, 0.0)
         u2 = smooth(f_zero, NF, f)
@@ -450,7 +453,7 @@ elif SLOT == "slot5_loophole":
     apply_expr(insp, f_zero - 8, "sad")
     insp.key(f_zero - 24, lean=-10.0, tilt=-12.0, aLx=-0.65, aLy=2.3, fL=1.0)
     insp.key(f_zero, turn=0.45, dir=1.0, lean=6.0)
-    key_walk(insp, insp_root5, f_weeks + 12, NF)
+    key_walk(insp, insp_root5, f_years, NF)
 
     # Cloud race during "Weeks later" + smooth scale-in/out on rule_scroll & ledger
     def loophole_hook(f):
@@ -529,5 +532,31 @@ with open(os.path.join(SHOT_DIR, "meta.json"), "w") as fh:
 sc.frame_set(1)
 light_ok = WS.one_shadow_check()
 assert light_ok, "LIGHT RULE BROKEN during bake!"
+
+# Bake-time camera bounding-box clearance check (catches shot_render clips early!)
+_st_chk = SL.State(os.path.join(SHOT_DIR, "state.pkl"))
+_inside = []
+for _f in range(1, NF + 1):
+    sc.frame_set(_f)
+    _st_chk.apply(_f)
+    _l_, _a_, _n_ = PATH.at(_f)
+    cam.location = _l_
+    cam.rotation_quaternion = (_a_ - _l_).to_track_quat("-Z", "Y")
+    bpy.context.view_layer.update()
+    _cl = cam.matrix_world.translation
+    for _o in bpy.data.objects:
+        if _o.type != "MESH" or _o.hide_render or not _o.visible_get():
+            continue
+        _bb = [_o.matrix_world @ Vector(c) for c in _o.bound_box]
+        _lo = Vector([min(v[i] for v in _bb) for i in range(3)])
+        _hi = Vector([max(v[i] for v in _bb) for i in range(3)])
+        if (_hi - _lo).length > 12 or (_hi - _lo).length < 0.3:
+            continue
+        if all(_lo[i] - 0.1 <= _cl[i] <= _hi[i] + 0.1 for i in range(3)):
+            _inside.append((_f, _o.name))
+if _inside:
+    print("BAKE CAMERA CLIPS:", _inside[:10], flush=True)
+    assert False, f"Camera clips inside {len(_inside)} object boxes: {_inside[:5]}"
+
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SHOT_DIR, "shot.blend"), copy=True, compress=False)
 print("WT BAKE DONE:", SLOT, "NF=", NF, "->", SHOT_DIR, flush=True)
